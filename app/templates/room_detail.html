@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Room {{ room.room_number }} &ndash; {{ room.hotel.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Home</a></li>
+                <li class="breadcrumb-item"><a href="/hotels-page">Hotels</a></li>
+                <li class="breadcrumb-item"><a href="/hotel/{{ room.hotel.id }}">{{ room.hotel.name }}</a></li>
+                <li class="breadcrumb-item active">Room {{ room.room_number }}</li>
+            </ol>
+        </nav>
+
+        <div class="row g-5">
+            <!-- Image & Gallery -->
+            <div class="col-lg-7">
+                <div class="rounded-4 overflow-hidden shadow mb-3" style="height:400px">
+                    <img src="{{ room.image_url }}" class="w-100 h-100" style="object-fit:cover" alt="{{ room.room_type.value }} Room"
+                         onerror="this.src='https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800&q=80'">
+                </div>
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-3">Room Amenities</h5>
+                        {% if room.amenities %}
+                        <div class="row g-2">
+                            {% set amenity_list = room.amenities | from_json %}
+                            {% for a in amenity_list %}
+                            <div class="col-md-4 col-6">
+                                <span class="d-flex align-items-center gap-2 small py-1">
+                                    <i class="bi bi-check-circle-fill text-success"></i>{{ a }}
+                                </span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Panel -->
+            <div class="col-lg-5">
+                <div class="card border-0 shadow rounded-4 sticky-top" style="top:90px">
+                    <div class="card-header bg-dark text-white rounded-top-4 p-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h4 class="fw-bold mb-0 font-playfair">{{ room.hotel.name }}</h4>
+                                <small class="text-warning"><i class="bi bi-geo-alt me-1"></i>{{ room.hotel.location }}</small>
+                            </div>
+                            <span class="badge bg-warning text-dark fs-6">{{ room.hotel.star_rating }}&#9733;</span>
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between mb-3">
+                            <div>
+                                <h5 class="fw-bold">Room {{ room.room_number }}</h5>
+                                <span class="badge bg-{{ 'warning text-dark' if room.room_type == 'Suite' else 'info text-dark' if room.room_type == 'Deluxe' else 'secondary' }} mb-2">
+                                    {{ room.room_type.value }}
+                                </span>
+                            </div>
+                            <div class="text-end">
+                                <div class="fs-4 fw-bold text-success">&#8377;{{ "{:,.0f}".format(room.price_per_night) }}</div>
+                                <small class="text-muted">per night</small>
+                            </div>
+                        </div>
+
+                        <p class="text-secondary small">{{ room.description }}</p>
+                        <p class="small mb-4"><i class="bi bi-people-fill text-info me-1"></i>Capacity: <strong>{{ room.capacity }} guests</strong></p>
+
+                        <hr>
+                        <h6 class="fw-semibold mb-3">Select Dates</h6>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Check-In Date</label>
+                            <input type="date" class="form-control" id="rd-checkin">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Check-Out Date</label>
+                            <input type="date" class="form-control" id="rd-checkout">
+                        </div>
+                        <div id="price-calc" class="alert alert-success d-none py-2 small">
+                            <div class="d-flex justify-content-between">
+                                <span>Price per night</span><strong>&#8377;{{ "{:,.0f}".format(room.price_per_night) }}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span id="nights-label">Nights</span><strong id="nights-count">0</strong>
+                            </div>
+                            <hr class="my-1">
+                            <div class="d-flex justify-content-between fw-bold">
+                                <span>Total</span><span id="total-price">&#8377;0</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-warning w-100 fw-semibold btn-lg mt-2" onclick="proceedToBook()">
+                            <i class="bi bi-calendar-check me-2"></i>Book This Room
+                        </button>
+                        <p class="text-center text-muted small mt-2">
+                            <i class="bi bi-shield-check text-success me-1"></i>Free cancellation available
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ROOM_ID = {{ room.id }};
+const PRICE_PER_NIGHT = {{ room.price_per_night }};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const ci = document.getElementById('rd-checkin');
+    const co = document.getElementById('rd-checkout');
+    ci.min = today;
+    co.min = tomorrow;
+    ci.value = params.get('check_in') || today;
+    co.value = params.get('check_out') || tomorrow;
+    updatePriceCalc();
+    ci.addEventListener('change', updatePriceCalc);
+    co.addEventListener('change', updatePriceCalc);
+});
+
+function updatePriceCalc() {
+    const ci = document.getElementById('rd-checkin').value;
+    const co = document.getElementById('rd-checkout').value;
+    if (!ci || !co || ci >= co) { document.getElementById('price-calc').classList.add('d-none'); return; }
+    const nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
+    const total = nights * PRICE_PER_NIGHT;
+    document.getElementById('nights-label').textContent = `${nights} night${nights > 1 ? 's' : ''}`;
+    document.getElementById('nights-count').textContent = nights;
+    document.getElementById('total-price').textContent = '\u20b9' + total.toLocaleString('en-IN');
+    document.getElementById('price-calc').classList.remove('d-none');
+}
+
+function proceedToBook() {
+    const ci = document.getElementById('rd-checkin').value;
+    const co = document.getElementById('rd-checkout').value;
+    if (!ci || !co || ci >= co) { showToast('Please select valid dates', 'warning'); return; }
+    window.location.href = `/booking/${ROOM_ID}?check_in=${ci}&check_out=${co}`;
+}
+</script>
+{% endblock %}
+

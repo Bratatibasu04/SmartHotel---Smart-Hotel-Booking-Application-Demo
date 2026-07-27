@@ -1,0 +1,85 @@
+﻿{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<section class="py-5 min-vh-100 d-flex align-items-center auth-bg">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card border-0 shadow-lg rounded-4">
+                    <div class="card-body p-5">
+                        <div class="text-center mb-4">
+                            <i class="bi bi-building-fill-check fs-1 text-warning"></i>
+                            <h3 class="fw-bold mt-2 font-playfair">Welcome Back</h3>
+                            <p class="text-muted small">Sign in to access your SmartHotel account</p>
+                        </div>
+
+                        <form id="login-form" onsubmit="doLogin(event)">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Email Address</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-envelope"></i></span>
+                                    <input type="email" class="form-control" id="login-email" placeholder="you@example.com" required>
+                                </div>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label fw-semibold">Password</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+                                    <input type="password" class="form-control" id="login-pass" placeholder="Enter your password" required>
+                                    <button type="button" class="btn btn-light border" onclick="togglePwd('login-pass')">
+                                        <i class="bi bi-eye" id="login-pass-icon"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-warning btn-lg w-100 fw-semibold" id="btn-login">
+                                <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+                            </button>
+                        </form>
+
+                        <hr class="my-4">
+                        <p class="text-center text-muted mb-0">Don't have an account?
+                            <a href="/register-page" class="text-warning fw-semibold">Register here</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function doLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-login');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Signing in...';
+    try {
+        const res = await fetch('/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('login-email').value,
+                password: document.getElementById('login-pass').value,
+            })
+        });
+        if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+        const data = await res.json();
+        showToast(`Welcome back, ${data.user.full_name}!`, 'success');
+        setTimeout(() => window.location.href = '/dashboard', 1000);
+    } catch(e) {
+        showToast(e.message || 'Login failed', 'danger');
+        btn.disabled = false; btn.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i>Sign In';
+    }
+}
+
+function togglePwd(id) {
+    const el = document.getElementById(id);
+    const icon = document.getElementById(id + '-icon');
+    if (el.type === 'password') { el.type = 'text'; icon.className = 'bi bi-eye-slash'; }
+    else { el.type = 'password'; icon.className = 'bi bi-eye'; }
+}
+</script>
+{% endblock %}
+

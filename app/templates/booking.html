@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}Book &ndash; {{ room.room_number }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container" style="max-width:900px">
+        <h2 class="fw-bold font-playfair mb-1">Complete Your Booking</h2>
+        <p class="text-muted mb-4">Review details and confirm your reservation</p>
+
+        <div class="row g-4">
+            <!-- Booking Form -->
+            <div class="col-lg-7">
+                <div class="card border-0 shadow rounded-4">
+                    <div class="card-body p-4">
+                        <h5 class="fw-semibold mb-4"><span class="badge bg-warning text-dark me-2">1</span>Guest Information</h5>
+                        {% if user %}
+                        <div class="alert alert-info py-2 small mb-3">
+                            <i class="bi bi-person-check me-1"></i>Booking as <strong>{{ user.full_name }}</strong> ({{ user.email }})
+                        </div>
+                        {% else %}
+                        <div class="alert alert-warning py-2 small mb-3">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            Please <a href="/login-page">login</a> to complete your booking.
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Check-In Date</label>
+                                <input type="date" class="form-control" id="bk-checkin" onchange="recalcTotal()">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Check-Out Date</label>
+                                <input type="date" class="form-control" id="bk-checkout" onchange="recalcTotal()">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Number of Guests</label>
+                                <select class="form-select" id="bk-guests">
+                                    {% for i in range(1, room.capacity + 1) %}
+                                    <option value="{{ i }}">{{ i }} Guest{{ 's' if i > 1 else '' }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <label class="form-label small fw-semibold">Special Requests (Optional)</label>
+                            <textarea class="form-control" id="bk-requests" rows="3" placeholder="e.g. Late check-in, extra pillows, celebrating anniversary..."></textarea>
+                        </div>
+
+                        <hr class="my-4">
+                        <h5 class="fw-semibold mb-4"><span class="badge bg-warning text-dark me-2">2</span>Payment Details</h5>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Payment Method</label>
+                            <select class="form-select" id="bk-payment-method">
+                                <option value="Credit Card"> Credit Card</option>
+                                <option value="Debit Card"> Debit Card</option>
+                                <option value="Net Banking"> Net Banking</option>
+                                <option value="UPI"> UPI</option>
+                                <option value="Wallet"> Wallet</option>
+                            </select>
+                        </div>
+                        <div id="card-fields">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label small fw-semibold">Card Number</label>
+                                    <input type="text" class="form-control" id="card-number" placeholder="&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull;" maxlength="19" oninput="formatCard(this)">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold">Card Holder Name</label>
+                                    <input type="text" class="form-control" id="card-holder" placeholder="Name on card">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold">Expiry</label>
+                                    <input type="text" class="form-control" placeholder="MM/YY" maxlength="5">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold">CVV</label>
+                                    <input type="password" class="form-control" placeholder="&bull;&bull;&bull;" maxlength="3">
+                                </div>
+                            </div>
+                            <p class="text-muted small mt-2"><i class="bi bi-info-circle me-1"></i>This is a simulated payment. No real charges will be made.</p>
+                        </div>
+
+                        <button class="btn btn-warning btn-lg w-100 fw-semibold mt-4" onclick="confirmBooking()" id="btn-confirm">
+                            <i class="bi bi-lock-fill me-2"></i>Confirm & Pay
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Booking Summary -->
+            <div class="col-lg-5">
+                <div class="card border-0 shadow rounded-4 sticky-top" style="top:90px">
+                    <div class="card-header bg-dark text-white rounded-top-4 p-3">
+                        <h6 class="fw-bold mb-0">Booking Summary</h6>
+                    </div>
+                    <div class="card-body p-3">
+                        <img src="{{ room.image_url }}" class="w-100 rounded-3 mb-3" style="height:150px;object-fit:cover"
+                             onerror="this.src='https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=400&q=80'">
+                        <h6 class="fw-bold">{{ room.hotel.name }}</h6>
+                        <p class="text-muted small mb-1"><i class="bi bi-geo-alt text-danger me-1"></i>{{ room.hotel.location }}</p>
+                        <p class="text-muted small mb-3">Room {{ room.room_number }} &bull; 
+                            <span class="badge bg-{{ 'warning text-dark' if room.room_type == 'Suite' else 'info text-dark' if room.room_type == 'Deluxe' else 'secondary' }}">{{ room.room_type.value }}</span>
+                        </p>
+
+                        <table class="table table-sm table-borderless">
+                            <tr>
+                                <td class="text-muted small">Check-In</td>
+                                <td class="fw-semibold small" id="sum-checkin">-</td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted small">Check-Out</td>
+                                <td class="fw-semibold small" id="sum-checkout">-</td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted small">Nights</td>
+                                <td class="fw-semibold small" id="sum-nights">-</td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted small">Price/Night</td>
+                                <td class="fw-semibold small">&#8377;{{ "{:,.0f}".format(room.price_per_night) }}</td>
+                            </tr>
+                        </table>
+                        <hr>
+                        <div class="d-flex justify-content-between fw-bold fs-5">
+                            <span>Total</span>
+                            <span class="text-success" id="sum-total">&#8377;0</span>
+                        </div>
+                        <div class="mt-3 p-2 bg-success-subtle rounded-3 text-center small">
+                            <i class="bi bi-shield-fill-check text-success me-1"></i>
+                            Free cancellation before check-in
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Success Overlay (replaces page content on success) -->
+<div id="success-overlay" class="d-none position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center" style="background:rgba(255,255,255,0.97);z-index:9998">
+    <div class="text-center px-4" style="max-width:480px">
+        <div class="mb-4">
+            <svg width="90" height="90" viewBox="0 0 90 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="45" cy="45" r="45" fill="#d1fae5"/>
+                <path d="M28 45l12 12 22-24" stroke="#059669" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+        <h2 class="fw-bold font-playfair mb-2">Booking Confirmed!</h2>
+        <p class="text-muted mb-3">Your reservation has been created and payment processed successfully.</p>
+        <div class="card border-0 bg-success-subtle rounded-4 p-3 text-start mb-4 small" id="modal-txn"></div>
+        <div class="d-flex gap-3 justify-content-center">
+            <a href="/dashboard" class="btn btn-dark px-4 fw-semibold">
+                <i class="bi bi-grid me-1"></i>View My Bookings
+            </a>
+            <a href="/" class="btn btn-outline-secondary px-4">Back to Home</a>
+        </div>
+        <p class="text-muted small mt-3">Redirecting to dashboard in <span id="redirect-counter">5</span>s...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ROOM_ID = {{ room.id }};
+const PRICE = {{ room.price_per_night }};
+// Passed from server &ndash; avoids reading HttpOnly cookie in JS
+const IS_LOGGED_IN = {{ 'true' if user else 'false' }};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    const ci = document.getElementById('bk-checkin');
+    const co = document.getElementById('bk-checkout');
+    ci.min = today; co.min = tomorrow;
+    ci.value = params.get('check_in') || today;
+    co.value = params.get('check_out') || tomorrow;
+    recalcTotal();
+
+    document.getElementById('bk-payment-method').addEventListener('change', function() {
+        document.getElementById('card-fields').style.display =
+            (this.value === 'Credit Card' || this.value === 'Debit Card') ? '' : 'none';
+    });
+});
+
+function recalcTotal() {
+    const ci = document.getElementById('bk-checkin').value;
+    const co = document.getElementById('bk-checkout').value;
+    document.getElementById('sum-checkin').textContent = ci || '-';
+    document.getElementById('sum-checkout').textContent = co || '-';
+    if (!ci || !co || ci >= co) {
+        document.getElementById('sum-nights').textContent = '-';
+        document.getElementById('sum-total').textContent = '₹0';
+        return;
+    }
+    const nights = Math.round((new Date(co) - new Date(ci)) / 86400000);
+    document.getElementById('sum-nights').textContent = nights;
+    document.getElementById('sum-total').textContent = '\u20b9' + (nights * PRICE).toLocaleString('en-IN');
+}
+
+function formatCard(el) {
+    let v = el.value.replace(/\D/g, '').substring(0, 16);
+    el.value = v.replace(/(.{4})/g, '$1 ').trim();
+}
+
+async function confirmBooking() {
+    // Use server-side flag &ndash; HttpOnly cookies are invisible to JS
+    if (!IS_LOGGED_IN) {
+        showToast('Please login to complete your booking', 'warning');
+        setTimeout(() => window.location.href = '/login-page?next=' + encodeURIComponent(window.location.href), 1500);
+        return;
+    }
+
+    const ci = document.getElementById('bk-checkin').value;
+    const co = document.getElementById('bk-checkout').value;
+    if (!ci || !co || ci >= co) {
+        showToast('Please select valid check-in and check-out dates', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('btn-confirm');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing Payment...';
+
+    try {
+        // Step 1: Create booking (browser sends HttpOnly cookie automatically)
+        const bookRes = await fetch('/book', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                room_id: ROOM_ID,
+                check_in: ci,
+                check_out: co,
+                guests: parseInt(document.getElementById('bk-guests').value),
+                special_requests: document.getElementById('bk-requests').value.trim() || null,
+            })
+        });
+        if (!bookRes.ok) {
+            const err = await bookRes.json();
+            throw new Error(err.detail || 'Booking failed. Please try again.');
+        }
+        const booking = await bookRes.json();
+
+        // Step 2: Process simulated payment
+        const payRes = await fetch('/payment', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                booking_id: booking.id,
+                payment_method: document.getElementById('bk-payment-method').value,
+                card_holder: document.getElementById('card-holder')?.value || '',
+            })
+        });
+        if (!payRes.ok) {
+            const err = await payRes.json();
+            throw new Error(err.detail || 'Payment failed. Your booking is reserved &ndash; please retry payment.');
+        }
+        const payment = await payRes.json();
+
+        // Step 3: Show success overlay
+        showSuccessOverlay(booking, payment);
+
+    } catch (e) {
+        showToast(e.message, 'danger');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-lock-fill me-2"></i>Confirm & Pay';
+    }
+}
+
+function showSuccessOverlay(booking, payment) {
+    const nights = Math.round((new Date(booking.check_out) - new Date(booking.check_in)) / 86400000);
+    const ci = new Date(booking.check_in).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+    const co = new Date(booking.check_out).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+
+    document.getElementById('modal-txn').innerHTML = `
+        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Booking ID</span><strong>#${booking.id}</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Transaction ID</span><strong>${payment.transaction_id}</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Dates</span><strong>${ci} &rarr; ${co} (${nights} night${nights > 1 ? 's' : ''})</strong></div>
+        <div class="d-flex justify-content-between mb-1"><span class="text-muted">Payment Method</span><strong>${payment.payment_method}</strong></div>
+        <hr class="my-1">
+        <div class="d-flex justify-content-between"><span class="fw-bold">Amount Paid</span><strong class="text-success fs-6">&#8377;${payment.amount.toLocaleString('en-IN')}</strong></div>`;
+
+    const overlay = document.getElementById('success-overlay');
+    overlay.classList.remove('d-none');
+    overlay.classList.add('d-flex');
+
+    // Countdown and auto-redirect to dashboard
+    let count = 5;
+    const counter = document.getElementById('redirect-counter');
+    const timer = setInterval(() => {
+        count--;
+        counter.textContent = count;
+        if (count <= 0) {
+            clearInterval(timer);
+            window.location.href = '/dashboard';
+        }
+    }, 1000);
+}
+</script>
+{% endblock %}
+

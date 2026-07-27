@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        {% if not user %}
+        <div class="text-center py-5">
+            <i class="bi bi-lock fs-1 text-muted"></i>
+            <h4 class="mt-3">Please login to view your dashboard</h4>
+            <a href="/login-page" class="btn btn-warning mt-3">Login Now</a>
+        </div>
+        {% else %}
+        <!-- Profile Header -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-dark text-white">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-4">
+                    <div class="avatar-circle bg-warning text-dark">
+                        {{ user.full_name[0].upper() }}
+                    </div>
+                    <div>
+                        <h3 class="fw-bold mb-0">{{ user.full_name }}</h3>
+                        <p class="text-white-50 mb-0"><i class="bi bi-envelope me-1"></i>{{ user.email }}</p>
+                        {% if user.phone %}<p class="text-white-50 mb-0"><i class="bi bi-telephone me-1"></i>{{ user.phone }}</p>{% endif %}
+                        <small class="text-white-25">Member since {{ user.created_at.strftime('%B %Y') }}</small>
+                    </div>
+                    <div class="ms-auto">
+                        <button class="btn btn-outline-light btn-sm" onclick="logout()">
+                            <i class="bi bi-box-arrow-right me-1"></i>Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="row g-3 mb-4" id="stats-row">
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm rounded-4 text-center p-3">
+                    <div class="fs-1 fw-bold text-warning" id="stat-total">&ndash;</div>
+                    <div class="text-muted small">Total Bookings</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm rounded-4 text-center p-3">
+                    <div class="fs-1 fw-bold text-success" id="stat-confirmed">&ndash;</div>
+                    <div class="text-muted small">Confirmed</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm rounded-4 text-center p-3">
+                    <div class="fs-1 fw-bold text-info" id="stat-completed">&ndash;</div>
+                    <div class="text-muted small">Completed</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm rounded-4 text-center p-3">
+                    <div class="fs-1 fw-bold text-danger" id="stat-cancelled">&ndash;</div>
+                    <div class="text-muted small">Cancelled</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bookings Table -->
+        <div class="card border-0 shadow rounded-4">
+            <div class="card-header bg-white border-0 p-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0"><i class="bi bi-calendar-check text-warning me-2"></i>My Bookings</h5>
+                <a href="/hotels-page" class="btn btn-warning btn-sm px-3">
+                    <i class="bi bi-plus-lg me-1"></i>New Booking
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div id="bookings-loading" class="text-center py-5">
+                    <div class="spinner-border text-warning"></div>
+                    <p class="mt-2 text-muted">Loading your bookings...</p>
+                </div>
+                <div id="bookings-empty" class="text-center py-5 d-none">
+                    <i class="bi bi-calendar-x fs-1 text-muted"></i>
+                    <p class="mt-3 text-muted">No bookings yet. Start exploring hotels!</p>
+                    <a href="/hotels-page" class="btn btn-warning mt-2">Browse Hotels</a>
+                </div>
+                <div id="bookings-container" class="d-none">
+                    <!-- Tabs -->
+                    <ul class="nav nav-tabs px-4 border-0" id="booking-tabs">
+                        <li class="nav-item"><button class="nav-link active" onclick="filterBookings('all')">All</button></li>
+                        <li class="nav-item"><button class="nav-link" onclick="filterBookings('confirmed')">Confirmed</button></li>
+                        <li class="nav-item"><button class="nav-link" onclick="filterBookings('completed')">Completed</button></li>
+                        <li class="nav-item"><button class="nav-link" onclick="filterBookings('cancelled')">Cancelled</button></li>
+                    </ul>
+                    <div class="p-4">
+                        <div id="bookings-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Cancel Confirmation Modal -->
+<div class="modal fade" id="cancelModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4">
+            <div class="modal-body text-center p-4">
+                <i class="bi bi-exclamation-triangle-fill text-warning display-4 mb-3"></i>
+                <h5 class="fw-bold">Cancel Booking?</h5>
+                <p class="text-muted">This will cancel your booking and process a refund. This action cannot be undone.</p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep Booking</button>
+                    <button class="btn btn-danger px-4" id="btn-confirm-cancel">Yes, Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allBookings = [];
+let cancelBookingId = null;
+
+document.addEventListener('DOMContentLoaded', loadBookings);
+
+async function loadBookings() {
+    try {
+        const res = await fetch('/bookings');
+        if (!res.ok) throw new Error('Unauthorized');
+        allBookings = await res.json();
+        updateStats();
+        if (allBookings.length === 0) {
+            document.getElementById('bookings-loading').classList.add('d-none');
+            document.getElementById('bookings-empty').classList.remove('d-none');
+        } else {
+            document.getElementById('bookings-loading').classList.add('d-none');
+            document.getElementById('bookings-container').classList.remove('d-none');
+            renderBookings(allBookings);
+        }
+    } catch(e) {
+        document.getElementById('bookings-loading').innerHTML = `<p class="text-danger py-4">Failed to load bookings. Please refresh.</p>`;
+    }
+}
+
+function updateStats() {
+    document.getElementById('stat-total').textContent = allBookings.length;
+    document.getElementById('stat-confirmed').textContent = allBookings.filter(b => b.status === 'confirmed').length;
+    document.getElementById('stat-completed').textContent = allBookings.filter(b => b.status === 'completed').length;
+    document.getElementById('stat-cancelled').textContent = allBookings.filter(b => b.status === 'cancelled').length;
+}
+
+function filterBookings(status) {
+    document.querySelectorAll('#booking-tabs .nav-link').forEach(el => el.classList.remove('active'));
+    event.target.classList.add('active');
+    const filtered = status === 'all' ? allBookings : allBookings.filter(b => b.status === status);
+    renderBookings(filtered);
+}
+
+function renderBookings(bookings) {
+    const statusConfig = {
+        confirmed: { cls: 'success', icon: 'check-circle-fill', label: 'Confirmed' },
+        completed: { cls: 'info', icon: 'flag-fill', label: 'Completed' },
+        cancelled: { cls: 'danger', icon: 'x-circle-fill', label: 'Cancelled' },
+        pending:   { cls: 'warning', icon: 'clock-fill', label: 'Pending' },
+    };
+
+    if (bookings.length === 0) {
+        document.getElementById('bookings-list').innerHTML = `<p class="text-center text-muted py-4">No bookings in this category.</p>`;
+        return;
+    }
+
+    document.getElementById('bookings-list').innerHTML = bookings.map(b => {
+        const sc = statusConfig[b.status] || statusConfig.pending;
+        const nights = Math.round((new Date(b.check_out) - new Date(b.check_in)) / 86400000);
+        const ci = new Date(b.check_in).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+        const co = new Date(b.check_out).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+        return `
+        <div class="card border-0 shadow-sm rounded-4 mb-3 booking-item" data-status="${b.status}">
+            <div class="card-body p-3">
+                <div class="row align-items-center g-3">
+                    <div class="col-md-2">
+                        <img src="${b.room?.image_url || 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=200&q=80'}"
+                             class="rounded-3 w-100" style="height:80px;object-fit:cover"
+                             onerror="this.src='https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=200&q=80'">
+                    </div>
+                    <div class="col-md-5">
+                        <h6 class="fw-bold mb-0">${b.room?.hotel?.name || 'Hotel'}</h6>
+                        <small class="text-muted"><i class="bi bi-geo-alt text-danger me-1"></i>${b.room?.hotel?.location || ''}</small>
+                        <p class="mb-0 mt-1 small">Room ${b.room?.room_number || ''}  &middot;  <span class="badge bg-secondary">${b.room?.room_type || ''}</span></p>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small text-muted"> ${ci} &rarr; ${co}</div>
+                        <div class="small">${nights} night${nights > 1 ? 's' : ''}  &middot;  ${b.guests} guest${b.guests > 1 ? 's' : ''}</div>
+                        <div class="fw-bold text-success mt-1">&#8377;${b.total_amount.toLocaleString('en-IN')}</div>
+                        ${b.payment ? `<div class="text-muted" style="font-size:0.7rem">TXN: ${b.payment.transaction_id}</div>` : ''}
+                    </div>
+                    <div class="col-md-2 text-end">
+                        <span class="badge bg-${sc.cls} mb-2 d-block"><i class="bi bi-${sc.icon} me-1"></i>${sc.label}</span>
+                        ${b.status === 'confirmed' ? `<button class="btn btn-outline-danger btn-sm w-100" onclick="openCancelModal(${b.id})">Cancel</button>` : ''}
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function openCancelModal(bookingId) {
+    cancelBookingId = bookingId;
+    new bootstrap.Modal(document.getElementById('cancelModal')).show();
+    document.getElementById('btn-confirm-cancel').onclick = async () => {
+        try {
+            const res = await fetch(`/bookings/${cancelBookingId}`, { method: 'DELETE' });
+            if (!res.ok) { const e = await res.json(); throw new Error(e.detail); }
+            bootstrap.Modal.getInstance(document.getElementById('cancelModal')).hide();
+            showToast('Booking cancelled and refund initiated', 'success');
+            await loadBookings();
+        } catch(e) {
+            showToast(e.message, 'danger');
+        }
+    };
+}
+</script>
+{% endblock %}
+

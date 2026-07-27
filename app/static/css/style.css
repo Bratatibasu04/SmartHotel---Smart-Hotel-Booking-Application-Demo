@@ -1,0 +1,157 @@
+/* ─── SmartHotel Custom Styles ────────────────────────────────────── */
+
+:root {
+  --primary: #f59e0b;
+  --primary-dark: #d97706;
+  --dark: #111827;
+  --card-radius: 1rem;
+}
+
+/* ── Fonts ──────────────────────────────────────────────────────────── */
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #f9fafb;
+  color: #1f2937;
+}
+
+.font-playfair {
+  font-family: 'Playfair Display', serif;
+}
+
+/* ── Hero Section ───────────────────────────────────────────────────── */
+.hero-section {
+  min-height: 88vh;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 40%, #0f172a 100%);
+  display: flex;
+  align-items: center;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: url('https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=1600&q=60') center/cover no-repeat;
+  opacity: 0.15;
+}
+
+.min-vh-hero {
+  min-height: 80vh;
+}
+
+.text-white-75  { color: rgba(255,255,255,0.75) !important; }
+.text-white-50  { color: rgba(255,255,255,0.5)  !important; }
+.text-white-25  { color: rgba(255,255,255,0.25) !important; }
+
+/* ── Navbar ─────────────────────────────────────────────────────────── */
+.navbar-brand {
+  font-family: 'Playfair Display', serif;
+  letter-spacing: 0.5px;
+}
+
+/* ── Cards ──────────────────────────────────────────────────────────── */
+.hotel-card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.hotel-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.12) !important;
+}
+
+.hotel-img {
+  height: 220px;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.hotel-card:hover .hotel-img {
+  transform: scale(1.04);
+}
+
+/* ── Auth Background ────────────────────────────────────────────────── */
+.auth-bg {
+  background: linear-gradient(135deg, #f9fafb 0%, #e5e7eb 100%);
+}
+
+/* ── Avatar ─────────────────────────────────────────────────────────── */
+.avatar-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 700;
+  font-family: 'Playfair Display', serif;
+  flex-shrink: 0;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────── */
+.btn-warning {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: #000;
+}
+.btn-warning:hover {
+  background-color: var(--primary-dark);
+  border-color: var(--primary-dark);
+  color: #000;
+}
+
+/* ── Badges & Tags ──────────────────────────────────────────────────── */
+.badge {
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+/* ── Feature Icon Hover ─────────────────────────────────────────────── */
+.feature-icon i {
+  transition: transform 0.2s;
+}
+.feature-icon:hover i {
+  transform: scale(1.15);
+}
+
+/* ── Toasts ─────────────────────────────────────────────────────────── */
+.custom-toast {
+  min-width: 280px;
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(40px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #f1f1f1; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* ── Password Strength Bar ──────────────────────────────────────────── */
+.password-strength { font-size: 0.8rem; }
+
+/* ── Nav Tabs ───────────────────────────────────────────────────────── */
+#booking-tabs .nav-link {
+  color: #6b7280;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0.5rem 1rem;
+}
+#booking-tabs .nav-link.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+  background: none;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .hero-section { min-height: 100vh; }
+  .min-vh-hero { min-height: auto; padding: 3rem 0; }
+  .display-3 { font-size: 2rem; }
+}
+
+/* ── Object Fit ─────────────────────────────────────────────────────── */
+.object-fit-cover { object-fit: cover; }

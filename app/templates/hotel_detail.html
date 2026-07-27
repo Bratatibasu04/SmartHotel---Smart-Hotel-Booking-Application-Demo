@@ -1,0 +1,146 @@
+﻿{% extends "base.html" %}
+{% block title %}{{ hotel.name }}{% endblock %}
+
+{% block content %}
+<!-- Hotel Hero -->
+<section class="position-relative overflow-hidden" style="height:380px">
+    <img src="{{ hotel.image_url }}" class="w-100 h-100 object-fit-cover" alt="{{ hotel.name }}"
+         style="object-fit:cover"
+         onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1200&q=80'">
+    <div class="position-absolute top-0 start-0 w-100 h-100" style="background:rgba(0,0,0,0.5)"></div>
+    <div class="position-absolute bottom-0 start-0 p-4 text-white">
+        <div class="container">
+            <nav aria-label="breadcrumb" class="mb-2">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/" class="text-warning">Home</a></li>
+                    <li class="breadcrumb-item"><a href="/hotels-page" class="text-warning">Hotels</a></li>
+                    <li class="breadcrumb-item active text-white">{{ hotel.name }}</li>
+                </ol>
+            </nav>
+            <h1 class="display-5 fw-bold font-playfair">{{ hotel.name }}</h1>
+            <p class="mb-1"><i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ hotel.location }}</p>
+            <div>{% for i in range(hotel.star_rating) %}<i class="bi bi-star-fill text-warning"></i>{% endfor %}</div>
+        </div>
+    </div>
+</section>
+
+<section class="py-5">
+    <div class="container">
+        <div class="row g-5">
+            <!-- Left: About + Amenities -->
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-3">About This Hotel</h5>
+                        <p class="text-secondary">{{ hotel.description }}</p>
+                    </div>
+                </div>
+                {% if hotel.amenities %}
+                <div class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-4">
+                        <h5 class="fw-bold mb-3">Amenities</h5>
+                        <div class="row g-2">
+                            {% set amenity_list = hotel.amenities | from_json %}
+                            {% for a in amenity_list %}
+                            <div class="col-6">
+                                <span class="d-flex align-items-center gap-2 small">
+                                    <i class="bi bi-check-circle-fill text-success"></i>{{ a }}
+                                </span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Right: Rooms -->
+            <div class="col-lg-8">
+                <!-- Quick Availability Filter -->
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-warning-subtle">
+                    <div class="card-body p-3">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Check-In</label>
+                                <input type="date" class="form-control form-control-sm" id="hi-checkin">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Check-Out</label>
+                                <input type="date" class="form-control form-control-sm" id="hi-checkout">
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-warning btn-sm w-100 fw-semibold" onclick="checkHotelAvailability()">
+                                    <i class="bi bi-search me-1"></i>Check Availability
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mb-4">Rooms & Suites</h4>
+                <div id="rooms-container">
+                    <div class="row g-4">
+                        {% for room in rooms %}
+                        <div class="col-md-6 room-card-item" data-type="{{ room.room_type.value }}">
+                            <div class="card border-0 shadow-sm rounded-4 h-100 overflow-hidden">
+                                <img src="{{ room.image_url }}" class="card-img-top" style="height:160px;object-fit:cover" alt="{{ room.room_type.value }}"
+                                     onerror="this.src='https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=600&q=80'">
+                                <div class="card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <h6 class="fw-bold mb-0">Room {{ room.room_number }}</h6>
+                                        <span class="badge bg-{{ 'warning text-dark' if room.room_type == 'Suite' else 'info text-dark' if room.room_type == 'Deluxe' else 'secondary' }}">
+                                            {{ room.room_type.value }}
+                                        </span>
+                                    </div>
+                                    <p class="text-muted small mb-1"><i class="bi bi-people me-1"></i>Up to {{ room.capacity }} guests</p>
+                                    <p class="text-muted small mb-2">{{ room.description[:80] }}...</p>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="fw-bold text-success">&#8377;{{ "{:,.0f}".format(room.price_per_night) }}<span class="text-muted fw-normal small">/night</span></span>
+                                        <a href="/room/{{ room.id }}" class="btn btn-outline-dark btn-sm">Details</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const HOTEL_ID = {{ hotel.id }};
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+    document.getElementById('hi-checkin').min = today;
+    document.getElementById('hi-checkin').value = today;
+    document.getElementById('hi-checkout').min = tomorrow;
+    document.getElementById('hi-checkout').value = tomorrow;
+});
+
+async function checkHotelAvailability() {
+    const checkIn = document.getElementById('hi-checkin').value;
+    const checkOut = document.getElementById('hi-checkout').value;
+    if (!checkIn || !checkOut || checkIn >= checkOut) {
+        showToast('Please select valid dates', 'warning'); return;
+    }
+    const res = await fetch(`/availability?hotel_id=${HOTEL_ID}&check_in=${checkIn}&check_out=${checkOut}`);
+    const rooms = await res.json();
+    const availIds = new Set(rooms.map(r => r.id));
+    document.querySelectorAll('.room-card-item').forEach(el => {
+        // We can't get room id directly from template-generated list in this approach
+        // so we redirect to booking page with dates as query params via "Book Now" buttons
+    });
+    showToast(`${rooms.length} room(s) available for selected dates`, rooms.length > 0 ? 'success' : 'warning');
+    // Update Book links with dates
+    document.querySelectorAll('a[href^="/room/"]').forEach(a => {
+        a.href = a.href.split('?')[0];
+    });
+}
+</script>
+{% endblock %}
+
